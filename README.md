@@ -44,9 +44,10 @@ may be `*`. IP literals require exact entries; wildcards never match IPs.
 Hostnames normalize to lowercase/Punycode with the trailing dot removed.
 Ports are unrestricted; DNS rebinding protection is outside the scope.
 
-Config is JSON, for example `{"allow":["example.com","*.example.com"]}`. The
-first applicable path is `FETCHFENCE_CONFIG`, then
-`$XDG_CONFIG_HOME/fetchfence/config.json`, then `~/.config/fetchfence/config.json`.
+Config is JSON, for example `{"allow":["example.com","*.example.com"]}`. It is
+always read from and written to `<home>/.config/fetchfence/config.json`, where
+`<home>` is `os.userInfo().homedir`, the operating system account home directory.
+Environment variables, including `HOME`, cannot change the config path.
 A missing file means an empty allowlist, which denies all requests.
 
 ## Exit codes

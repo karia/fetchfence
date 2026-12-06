@@ -109,11 +109,7 @@ JSON形式とする。
 }
 ```
 
-| 優先順位 | 置き場所 |
-|---|---|
-| 1 | 環境変数`FETCHFENCE_CONFIG`で指定したパス |
-| 2 | `$XDG_CONFIG_HOME/fetchfence/config.json` |
-| 3 | `~/.config/fetchfence/config.json` |
+設定ファイルの読み書き先は`<home>/.config/fetchfence/config.json`に固定する。`<home>`には`os.userInfo().homedir`が返すOSアカウントのホームディレクトリを使う。`HOME`を含む環境変数によるパスの変更は認めない。テストでは関数の引数などでホームディレクトリを注入する。
 
 設定ファイルが存在しない場合は、許可リストが空とみなす。設定ファイルのJSONや許可リストの形式が不正な場合、または読み込みに失敗した場合は終了コード2で終わる。不正な設定ファイルは上書きしない。
 
@@ -196,7 +192,7 @@ src/
   cli.ts        commanderの定義とサブコマンドの振り分け
   fetch.ts      リダイレクト追従、上限チェック、出力
   allowlist.ts  パターンの検証とホストの判定
-  config.ts     設定ファイルの探索と読み書き
+  config.ts     設定ファイルのパス解決と読み書き
 test/
   allowlist.test.ts
   fetch.test.ts

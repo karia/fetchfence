@@ -30,8 +30,8 @@ const program = new Command()
 No HTML conversion, summarization, JavaScript execution, or non-GET requests.
 Only hostnames are checked; ports and DNS results are not restricted.
 Humans should run config allow; agents should use only fetch and config check.
-Config: FETCHFENCE_CONFIG, then $XDG_CONFIG_HOME/fetchfence/config.json,
-then ~/.config/fetchfence/config.json. A missing file means an empty allowlist.`)
+Config: <home>/.config/fetchfence/config.json, using os.userInfo().homedir.
+Environment variables cannot change this path. A missing file means an empty allowlist.`)
   .allowExcessArguments(false)
   .addHelpCommand(false)
   .exitOverride()

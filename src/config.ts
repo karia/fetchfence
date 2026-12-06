@@ -1,10 +1,10 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import { normalizePattern } from './allowlist.ts';
 
-export function configPath(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
-  return env.FETCHFENCE_CONFIG || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'fetchfence/config.json');
+export function configPath(home = userInfo().homedir): string {
+  return join(home, '.config/fetchfence/config.json');
 }
 
 export async function readConfig(path: string): Promise<{ allow: string[] }> {

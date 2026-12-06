@@ -1,15 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 
 function cli(args: string[], path: string) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolveResult, reject) => {
-    const child = spawn(process.execPath, [resolve('src/cli.ts'), ...args], {
-      env: { ...process.env, FETCHFENCE_CONFIG: path },
-    });
+    const bootstrap = `
+      import os from 'node:os';
+      import { syncBuiltinESMExports } from 'node:module';
+      os.userInfo = () => ({ homedir: ${JSON.stringify(dirname(dirname(dirname(path))))} });
+      syncBuiltinESMExports();
+    `;
+    const child = spawn(process.execPath, [
+      '--import', `data:text/javascript,${encodeURIComponent(bootstrap)}`, resolve('src/cli.ts'), ...args,
+    ]);
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', chunk => { stdout += chunk; });
@@ -22,7 +28,9 @@ function cli(args: string[], path: string) {
 async function config(t: { after: (fn: () => unknown) => void }) {
   const dir = await mkdtemp(join(process.cwd(), '.fetchfence-cli-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  return join(dir, 'config.json');
+  const path = join(dir, '.config/fetchfence/config.json');
+  await mkdir(dirname(path), { recursive: true });
+  return path;
 }
 
 test('every command has English Output, Exit codes and Examples help sections', async t => {

@@ -1,13 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { userInfo } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { configPath, readConfig, updateConfig } from '../src/config.ts';
 
-test('config path follows explicit, XDG and home precedence', () => {
-  assert.equal(configPath({ FETCHFENCE_CONFIG: '/explicit', XDG_CONFIG_HOME: '/xdg' }), '/explicit');
-  assert.equal(configPath({ XDG_CONFIG_HOME: '/xdg' }), '/xdg/fetchfence/config.json');
-  assert.equal(configPath({}, '/home/test'), '/home/test/.config/fetchfence/config.json');
+test('config path uses the injected home directory', () => {
+  assert.equal(configPath('/home/test'), '/home/test/.config/fetchfence/config.json');
+});
+
+test('config path uses the account home regardless of environment variables', () => {
+  for (const overrides of [
+    { HOME: '/fake-home' },
+    { FETCHFENCE_CONFIG: '/explicit' },
+    { XDG_CONFIG_HOME: '/xdg' },
+    { HOME: '/fake-home', FETCHFENCE_CONFIG: '/explicit', XDG_CONFIG_HOME: '/xdg' },
+  ]) {
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval',
+      `import { configPath } from ${JSON.stringify(pathToFileURL(resolve('src/config.ts')).href)}; console.log(configPath());`,
+    ], { env: { ...process.env, ...overrides }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), join(userInfo().homedir, '.config/fetchfence/config.json'));
+  }
 });
 
 test('missing config is empty; additions and removals normalize and are idempotent', async t => {
