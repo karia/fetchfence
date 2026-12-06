@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 
@@ -21,7 +20,7 @@ function cli(args: string[], path: string) {
 }
 
 async function config(t: { after: (fn: () => unknown) => void }) {
-  const dir = await mkdtemp(join(tmpdir(), 'httpgate-cli-'));
+  const dir = await mkdtemp(join(process.cwd(), '.httpgate-cli-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return join(dir, 'config.json');
 }

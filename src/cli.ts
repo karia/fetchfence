@@ -39,7 +39,7 @@ then ~/.config/httpgate/config.json. A missing file means an empty allowlist.`)
   .action(() => { program.outputHelp(); process.exitCode = 2; });
 help(program,
   '  stdout  response body, config results, or help (depending on subcommand)\n  stderr  one-line errors; status/headers with fetch --include',
-  fetchCodes,
+  fetchCodes.replace('2xx response', '2xx response, successful config operation, or help'),
   '  httpgate config allow example.com\n  httpgate config check https://example.com/\n  httpgate fetch https://example.com/');
 
 const fetchCommand = program.command('fetch')

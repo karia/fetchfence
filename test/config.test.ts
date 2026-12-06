@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configPath, readConfig, updateConfig } from '../src/config.ts';
 
@@ -12,7 +11,7 @@ test('config path follows explicit, XDG and home precedence', () => {
 });
 
 test('missing config is empty; additions and removals normalize and are idempotent', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'httpgate-config-'));
+  const dir = await mkdtemp(join(process.cwd(), '.httpgate-config-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'nested/config.json');
   assert.deepEqual(await readConfig(path), { allow: [] });
@@ -27,7 +26,7 @@ test('missing config is empty; additions and removals normalize and are idempote
 });
 
 test('malformed configs fail instead of silently allowing or overwriting', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'httpgate-bad-config-'));
+  const dir = await mkdtemp(join(process.cwd(), '.httpgate-bad-config-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'config.json');
   for (const content of ['{', 'null', '{}', '{"allow":"example.com"}', '{"allow":[3]}', '{"allow":["*"]}']) {
