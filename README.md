@@ -32,14 +32,19 @@ fetchfence fetch --include --header 'Accept:text/html' --timeout 10 \
 fetchfence config deny '*.example.com'
 ```
 
-Humans should manage the allowlist. Give agents access only to `fetch` and
-`config check`; allowing agents to run `config allow` defeats the restriction.
 Each command's `--help` explains its output, exit codes, and examples.
 
 Redirects that change origin (scheme, host, or port) drop every header supplied
 with `--header`, including credentials and custom headers. Same-origin redirects
 keep them. Dropped headers stay absent on later redirects, even back to the
 original origin.
+
+## Running under an agent
+
+Allow the agent to run only `fetchfence fetch` and `fetchfence config check`.
+Humans manage the allowlist with `fetchfence config allow` and
+`fetchfence config deny`. Do not allow the agent to run commands prefixed with
+environment variable assignments, such as `NAME=value fetchfence fetch ...`.
 
 ## Allowlist and configuration
 
