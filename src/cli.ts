@@ -7,7 +7,7 @@ import { errorMessage, fetchUrl } from './fetch.ts';
 const fetchCodes = `  0  2xx response
   2  invalid arguments or configuration
   3  non-2xx response (body is still written to stdout)
-  4  host not in allowlist (use httpgate config check <url> to test)
+  4  host not in allowlist (use fetchfence config check <url> to test)
   5  network, TLS, timeout, or redirect-limit error
   6  response exceeded --max-bytes`;
 const configCodes = `  0  success
@@ -25,13 +25,13 @@ function number(value: string): number {
 }
 
 const program = new Command()
-  .name('httpgate')
+  .name('fetchfence')
   .description(`Fetch raw HTTP/HTTPS bodies from allowlisted hosts and manage the allowlist.
 No HTML conversion, summarization, JavaScript execution, or non-GET requests.
 Only hostnames are checked; ports and DNS results are not restricted.
 Humans should run config allow; agents should use only fetch and config check.
-Config: HTTPGATE_CONFIG, then $XDG_CONFIG_HOME/httpgate/config.json,
-then ~/.config/httpgate/config.json. A missing file means an empty allowlist.`)
+Config: FETCHFENCE_CONFIG, then $XDG_CONFIG_HOME/fetchfence/config.json,
+then ~/.config/fetchfence/config.json. A missing file means an empty allowlist.`)
   .allowExcessArguments(false)
   .addHelpCommand(false)
   .exitOverride()
@@ -40,7 +40,7 @@ then ~/.config/httpgate/config.json. A missing file means an empty allowlist.`)
 help(program,
   '  stdout  response body, config results, or help (depending on subcommand)\n  stderr  one-line errors; status/headers with fetch --include',
   fetchCodes.replace('2xx response', '2xx response, successful config operation, or help'),
-  '  httpgate config allow example.com\n  httpgate config check https://example.com/\n  httpgate fetch https://example.com/');
+  '  fetchfence config allow example.com\n  fetchfence config check https://example.com/\n  fetchfence fetch https://example.com/');
 
 const fetchCommand = program.command('fetch')
   .description(`Fetch a URL over HTTP/HTTPS and write the raw response body to stdout.
@@ -59,7 +59,7 @@ Only hosts in the allowlist can be reached; every redirect is checked too.`)
 help(fetchCommand,
   '  stdout  raw response body (may be partial after a transfer error or limit)\n  stderr  one-line error; status/headers for each response with --include',
   fetchCodes,
-  '  httpgate fetch https://example.com/\n  httpgate fetch --include https://example.com/ 2>headers.txt\n  httpgate fetch --header "Accept:text/html" --max-bytes 100000 https://example.com/');
+  '  fetchfence fetch https://example.com/\n  fetchfence fetch --include https://example.com/ 2>headers.txt\n  fetchfence fetch --header "Accept:text/html" --max-bytes 100000 https://example.com/');
 
 const config = program.command('config')
   .description('Inspect or update the local allowlist. These commands make no network requests.')
@@ -67,7 +67,7 @@ const config = program.command('config')
 help(config,
   '  stdout  config path/list, updated allowlist, or allowed/denied verdict\n  stderr  one-line error or denial reason',
   `${configCodes}\n  4  config check: host not in allowlist`,
-  '  httpgate config show\n  httpgate config allow example.com\n  httpgate config check https://example.com/');
+  '  fetchfence config show\n  fetchfence config allow example.com\n  fetchfence config check https://example.com/');
 
 const show = config.command('show')
   .description('Show the effective config path and allowlist without modifying it or making network requests.')
@@ -76,7 +76,7 @@ const show = config.command('show')
     const value = await readConfig(path);
     console.log(`Config: ${path}\n${JSON.stringify(value, null, 2)}`);
   });
-help(show, '  stdout  effective config file path and JSON allowlist\n  stderr  one-line error', configCodes, '  httpgate config show');
+help(show, '  stdout  effective config file path and JSON allowlist\n  stderr  one-line error', configCodes, '  fetchfence config show');
 
 for (const [name, add] of [['allow', true], ['deny', false]] as const) {
   const command = config.command(name)
@@ -91,7 +91,7 @@ to lowercase/Punycode without a trailing dot. Repeated operations are harmless.$
       console.log(JSON.stringify(await readConfig(path), null, 2));
     });
   help(command, '  stdout  updated JSON allowlist\n  stderr  one-line error', configCodes,
-    `  httpgate config ${name} example.com\n  httpgate config ${name} '*.example.com'`);
+    `  fetchfence config ${name} example.com\n  fetchfence config ${name} '*.example.com'`);
 }
 
 const check = config.command('check')
@@ -108,7 +108,7 @@ const check = config.command('check')
     }
   });
 help(check, '  stdout  allowed or denied\n  stderr  one-line error or denial reason',
-  `${configCodes}\n  4  host not in allowlist`, '  httpgate config check https://example.com/');
+  `${configCodes}\n  4  host not in allowlist`, '  fetchfence config check https://example.com/');
 
 try {
   await program.parseAsync();

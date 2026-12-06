@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 function cli(args: string[], path: string) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolveResult, reject) => {
     const child = spawn(process.execPath, [resolve('src/cli.ts'), ...args], {
-      env: { ...process.env, HTTPGATE_CONFIG: path },
+      env: { ...process.env, FETCHFENCE_CONFIG: path },
     });
     let stdout = '';
     let stderr = '';
@@ -20,7 +20,7 @@ function cli(args: string[], path: string) {
 }
 
 async function config(t: { after: (fn: () => unknown) => void }) {
-  const dir = await mkdtemp(join(process.cwd(), '.httpgate-cli-'));
+  const dir = await mkdtemp(join(process.cwd(), '.fetchfence-cli-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return join(dir, 'config.json');
 }

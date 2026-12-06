@@ -1,4 +1,4 @@
-# httpgate
+# fetchfence
 
 A GET-only HTTP/HTTPS CLI for agents. It writes the original response bytes to
 stdout, decompressing Content-Encoding, and checks every destination against a
@@ -15,20 +15,20 @@ mise exec -- pnpm build
 mise exec -- node dist/cli.js --help
 ```
 
-The examples use `httpgate` as shorthand for `mise exec -- node dist/cli.js`
-from this checkout. Node.js 24 is required. The package declares a `httpgate` bin entry.
+The examples use `fetchfence` as shorthand for `mise exec -- node dist/cli.js`
+from this checkout. Node.js 24 is required. The package declares a `fetchfence` bin entry.
 
 ## Usage
 
 ```sh
-httpgate config allow example.com
-httpgate config allow '*.example.com'
-httpgate config show
-httpgate config check https://example.com/
-httpgate fetch https://example.com/ > page.html
-httpgate fetch --include --header 'Accept:text/html' --timeout 10 \
+fetchfence config allow example.com
+fetchfence config allow '*.example.com'
+fetchfence config show
+fetchfence config check https://example.com/
+fetchfence fetch https://example.com/ > page.html
+fetchfence fetch --include --header 'Accept:text/html' --timeout 10 \
   --max-bytes 100000 --max-redirects 3 https://example.com/ 2> headers.txt
-httpgate config deny '*.example.com'
+fetchfence config deny '*.example.com'
 ```
 
 Humans should manage the allowlist. Give agents access only to `fetch` and
@@ -44,8 +44,8 @@ Hostnames normalize to lowercase/Punycode with the trailing dot removed.
 Ports are unrestricted; DNS rebinding protection is outside the scope.
 
 Config is JSON, for example `{"allow":["example.com","*.example.com"]}`. The
-first applicable path is `HTTPGATE_CONFIG`, then
-`$XDG_CONFIG_HOME/httpgate/config.json`, then `~/.config/httpgate/config.json`.
+first applicable path is `FETCHFENCE_CONFIG`, then
+`$XDG_CONFIG_HOME/fetchfence/config.json`, then `~/.config/fetchfence/config.json`.
 A missing file means an empty allowlist, which denies all requests.
 
 ## Exit codes

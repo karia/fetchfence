@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { configPath, readConfig, updateConfig } from '../src/config.ts';
 
 test('config path follows explicit, XDG and home precedence', () => {
-  assert.equal(configPath({ HTTPGATE_CONFIG: '/explicit', XDG_CONFIG_HOME: '/xdg' }), '/explicit');
-  assert.equal(configPath({ XDG_CONFIG_HOME: '/xdg' }), '/xdg/httpgate/config.json');
-  assert.equal(configPath({}, '/home/test'), '/home/test/.config/httpgate/config.json');
+  assert.equal(configPath({ FETCHFENCE_CONFIG: '/explicit', XDG_CONFIG_HOME: '/xdg' }), '/explicit');
+  assert.equal(configPath({ XDG_CONFIG_HOME: '/xdg' }), '/xdg/fetchfence/config.json');
+  assert.equal(configPath({}, '/home/test'), '/home/test/.config/fetchfence/config.json');
 });
 
 test('missing config is empty; additions and removals normalize and are idempotent', async t => {
-  const dir = await mkdtemp(join(process.cwd(), '.httpgate-config-'));
+  const dir = await mkdtemp(join(process.cwd(), '.fetchfence-config-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'nested/config.json');
   assert.deepEqual(await readConfig(path), { allow: [] });
@@ -26,7 +26,7 @@ test('missing config is empty; additions and removals normalize and are idempote
 });
 
 test('malformed configs fail instead of silently allowing or overwriting', async t => {
-  const dir = await mkdtemp(join(process.cwd(), '.httpgate-bad-config-'));
+  const dir = await mkdtemp(join(process.cwd(), '.fetchfence-bad-config-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'config.json');
   for (const content of ['{', 'null', '{}', '{"allow":"example.com"}', '{"allow":[3]}', '{"allow":["*"]}']) {

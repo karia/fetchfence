@@ -1,10 +1,10 @@
 {
-  "name": "httpgate",
+  "name": "fetchfence",
   "version": "0.1.0",
   "description": "An allowlist-restricted HTTP client for agents",
   "type": "module",
   "bin": {
-    "httpgate": "dist/cli.js"
+    "fetchfence": "dist/cli.js"
   },
   "files": [
     "dist"

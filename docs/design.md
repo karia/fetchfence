@@ -26,16 +26,16 @@ LLMエージェントがWebページを取得するためのCLIを作る。指�
 
 | コマンド | 動作 |
 |---|---|
-| `httpgate fetch <url>` | URLの内容を取得し、レスポンスボディを標準出力へ書き出す |
-| `httpgate config show` | 有効な設定ファイルのパスと許可リストを表示する |
-| `httpgate config allow <pattern>` | 許可リストにパターンを追加する |
-| `httpgate config deny <pattern>` | 許可リストからパターンを削除する |
-| `httpgate config check <url>` | URLが許可されるかを、通信せずに判定する |
+| `fetchfence fetch <url>` | URLの内容を取得し、レスポンスボディを標準出力へ書き出す |
+| `fetchfence config show` | 有効な設定ファイルのパスと許可リストを表示する |
+| `fetchfence config allow <pattern>` | 許可リストにパターンを追加する |
+| `fetchfence config deny <pattern>` | 許可リストからパターンを削除する |
+| `fetchfence config check <url>` | URLが許可されるかを、通信せずに判定する |
 
 ### fetch
 
 ```console
-$ httpgate fetch https://example.com/
+$ fetchfence fetch https://example.com/
 <!doctype html>
 <html>
 ...
@@ -107,9 +107,9 @@ JSON形式とする。
 
 | 優先順位 | 置き場所 |
 |---|---|
-| 1 | 環境変数`HTTPGATE_CONFIG`で指定したパス |
-| 2 | `$XDG_CONFIG_HOME/httpgate/config.json` |
-| 3 | `~/.config/httpgate/config.json` |
+| 1 | 環境変数`FETCHFENCE_CONFIG`で指定したパス |
+| 2 | `$XDG_CONFIG_HOME/fetchfence/config.json` |
+| 3 | `~/.config/fetchfence/config.json` |
 
 設定ファイルが存在しない場合は、許可リストが空とみなす。
 
@@ -125,7 +125,7 @@ JSON形式とする。
 `fetch --help`の出力例を示す。
 
 ```text
-Usage: httpgate fetch [options] <url>
+Usage: fetchfence fetch [options] <url>
 
 Fetch a URL over HTTP/HTTPS and write the raw response body to stdout.
 The body is not converted or summarized. Only hosts in the allowlist
@@ -139,7 +139,7 @@ Exit codes:
   0  2xx response
   2  invalid arguments
   3  non-2xx response (body is still written to stdout)
-  4  host not in allowlist (run `httpgate config check <url>` to test)
+  4  host not in allowlist (run `fetchfence config check <url>` to test)
   5  network, TLS, or timeout error
   6  response exceeded --max-bytes
 
@@ -151,8 +151,8 @@ Options:
   --max-redirects <n>       max redirects to follow (default: 5)
 
 Examples:
-  httpgate fetch https://example.com/
-  httpgate fetch --include https://example.com/ 2>headers.txt
+  fetchfence fetch https://example.com/
+  fetchfence fetch --include https://example.com/ 2>headers.txt
 ```
 
 helpの文面は英語とする。エージェントが読む前提で、多くのモデルで解釈が安定するため。

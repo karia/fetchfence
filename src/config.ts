@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { normalizePattern } from './allowlist.ts';
 
 export function configPath(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
-  return env.HTTPGATE_CONFIG || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'httpgate/config.json');
+  return env.FETCHFENCE_CONFIG || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'fetchfence/config.json');
 }
 
 export async function readConfig(path: string): Promise<{ allow: string[] }> {
