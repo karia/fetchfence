@@ -37,3 +37,9 @@ test('only absolute HTTP and HTTPS URLs are accepted', () => {
     assert.throws(() => parseUrl(url));
   }
 });
+
+test('IPv6 patterns cannot include ports, including the HTTP default port', () => {
+  for (const value of ['[::1]:80', '[::1]:8080', '[::1]:']) {
+    assert.throws(() => normalizePattern(value), value);
+  }
+});

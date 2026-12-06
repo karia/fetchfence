@@ -16,7 +16,7 @@ function normalizeHost(value: string): string {
 export function normalizePattern(value: string): string {
   const wildcard = value.startsWith('*.');
   const source = wildcard ? value.slice(2) : value;
-  if (source.includes('*') || (!source.startsWith('[') && source.includes(':'))) {
+  if (source.includes('*') || (source.includes(':') && !(source.startsWith('[') && source.endsWith(']')))) {
     throw new Error('invalid allowlist pattern');
   }
   const host = normalizeHost(source);
