@@ -29,7 +29,8 @@ const program = new Command()
   .description(`Fetch raw HTTP/HTTPS bodies from allowlisted hosts and manage the allowlist.
 No HTML conversion, summarization, JavaScript execution, or non-GET requests.
 Only hostnames are checked; ports and DNS results are not restricted.
-Humans should run config allow; agents should use only fetch and config check.
+Humans should run config add-host and config remove-host;
+agents should use only fetch and config check.
 Config: <home>/.config/fetchfence/config.json, using os.userInfo().homedir.
 Environment variables cannot change this path. A missing file means an empty allowlist.`)
   .allowExcessArguments(false)
@@ -40,7 +41,7 @@ Environment variables cannot change this path. A missing file means an empty all
 help(program,
   '  stdout  response body, config results, or help (depending on subcommand)\n  stderr  one-line errors; status/headers with fetch --include',
   fetchCodes.replace('2xx response', '2xx response, successful config operation, or help'),
-  '  fetchfence config allow example.com\n  fetchfence config check https://example.com/\n  fetchfence fetch https://example.com/');
+  '  fetchfence config add-host example.com\n  fetchfence config check https://example.com/\n  fetchfence fetch https://example.com/');
 
 const fetchCommand = program.command('fetch')
   .description(`Fetch a URL over HTTP/HTTPS and write the raw response body to stdout.
@@ -69,7 +70,7 @@ const config = program.command('config')
 help(config,
   '  stdout  config path/list, updated allowlist, or allowed/denied verdict\n  stderr  one-line error or denial reason',
   `${configCodes}\n  4  config check: host not in allowlist`,
-  '  fetchfence config show\n  fetchfence config allow example.com\n  fetchfence config check https://example.com/');
+  '  fetchfence config show\n  fetchfence config add-host example.com\n  fetchfence config check https://example.com/');
 
 const show = config.command('show')
   .description('Show the effective config path and allowlist without modifying it or making network requests.')
@@ -80,12 +81,12 @@ const show = config.command('show')
   });
 help(show, '  stdout  effective config file path and JSON allowlist\n  stderr  one-line error', configCodes, '  fetchfence config show');
 
-for (const [name, add] of [['allow', true], ['deny', false]] as const) {
+for (const [name, add] of [['add-host', true], ['remove-host', false]] as const) {
   const command = config.command(name)
     .description(`${add ? 'Add a pattern to' : 'Remove a pattern from'} the allowlist without network requests.
 Patterns are exact hosts or *.example.com (subdomains only). Wildcards must
 occupy the first label. IP addresses require exact entries. Hosts normalize
-to lowercase/Punycode without a trailing dot. Repeated operations are harmless.${add ? '\nHumans should run this command; granting agents access defeats the restriction.' : ''}`)
+to lowercase/Punycode without a trailing dot. Repeated operations are harmless.${add ? '\nHumans should run this command; granting agents access defeats the restriction.' : '\nRemoves a pattern exactly as it was registered.\nThe allowlist has no deny entries: anything not listed is already blocked.'}`)
     .argument('<pattern>', 'exact hostname/IP or leading-label wildcard')
     .action(async (pattern: string) => {
       const path = configPath();

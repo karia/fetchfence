@@ -35,7 +35,7 @@ async function config(t: { after: (fn: () => unknown) => void }) {
 
 test('every command has English Output, Exit codes and Examples help sections', async t => {
   const path = await config(t);
-  for (const command of [[], ['fetch'], ['config'], ['config', 'show'], ['config', 'allow'], ['config', 'deny'], ['config', 'check']]) {
+  for (const command of [[], ['fetch'], ['config'], ['config', 'show'], ['config', 'add-host'], ['config', 'remove-host'], ['config', 'check']]) {
     const result = await cli([...command, '--help'], path);
     assert.equal(result.code, 0, result.stderr);
     for (const heading of ['Usage:', 'Output:', 'Exit codes:', 'Examples:']) assert.ok(result.stdout.includes(heading), `${command}: ${heading}`);
@@ -48,7 +48,7 @@ test('every command has English Output, Exit codes and Examples help sections', 
   }
 });
 
-test('config allow, deny, show and offline check work end to end', async t => {
+test('config add-host, remove-host, show and offline check work end to end', async t => {
   const path = await config(t);
   let result = await cli(['config', 'show'], path);
   assert.equal(result.code, 0);
@@ -57,23 +57,54 @@ test('config allow, deny, show and offline check work end to end', async t => {
   result = await cli(['config', 'check', 'http://127.0.0.1:1'], path);
   assert.equal(result.code, 4);
   assert.match(result.stderr, /denied:/);
-  assert.equal((await cli(['config', 'allow', 'EXAMPLE.COM.'], path)).code, 0);
-  assert.equal((await cli(['config', 'allow', '*.example.com'], path)).code, 0);
+  assert.equal((await cli(['config', 'add-host', 'EXAMPLE.COM.'], path)).code, 0);
+  assert.equal((await cli(['config', 'add-host', '*.example.com'], path)).code, 0);
   assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { allow: ['example.com', '*.example.com'] });
   result = await cli(['config', 'check', 'https://WWW.EXAMPLE.COM./'], path);
   assert.equal(result.code, 0);
   assert.match(result.stdout, /allowed/);
-  assert.equal((await cli(['config', 'deny', 'EXAMPLE.com'], path)).code, 0);
+  assert.equal((await cli(['config', 'remove-host', 'EXAMPLE.com'], path)).code, 0);
   assert.equal((await cli(['config', 'check', 'https://example.com'], path)).code, 4);
+  assert.equal((await cli(['config', 'remove-host', 'www.example.com'], path)).code, 0);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { allow: ['*.example.com'] });
+  assert.equal((await cli(['config', 'check', 'https://www.example.com'], path)).code, 0);
+  assert.equal((await cli(['config', 'remove-host', '*.example.com'], path)).code, 0);
+  assert.equal((await cli(['config', 'check', 'https://www.example.com'], path)).code, 4);
   assert.equal((await cli(['config', 'check', 'file:///tmp/a'], path)).code, 2);
-  assert.equal((await cli(['config', 'allow', '*'], path)).code, 2);
+  assert.equal((await cli(['config', 'add-host', '*'], path)).code, 2);
+});
+
+test('previous config command names are rejected without changing the allowlist', async t => {
+  const path = await config(t);
+  const contents = '{"allow":["example.com"]}';
+  await writeFile(path, contents);
+  for (const name of [`allow`, `deny`]) {
+    const result = await cli(['config', name, 'example.com'], path);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /^error:/);
+    assert.equal(await readFile(path, 'utf8'), contents);
+  }
+});
+
+test('help describes host management and exact pattern removal', async t => {
+  const path = await config(t);
+  for (const command of [[], ['config']]) {
+    const result = await cli([...command, '--help'], path);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /config add-host/);
+  }
+  const result = await cli(['config', 'remove-host', '--help'], path);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /removes a pattern exactly as it was registered/i);
+  assert.match(result.stdout, /no deny entries/i);
+  assert.match(result.stdout, /anything not listed is already blocked/i);
 });
 
 test('CLI argument errors and malformed config return 2 with one diagnostic line', async t => {
   const path = await config(t);
   for (const args of [
     ['unknown'], ['--unknown'], ['fetch'], ['fetch', 'http://localhost', 'extra'],
-    ['config', 'allow'], ['config', 'nope'], ['config', 'show', 'extra'],
+    ['config', 'add-host'], ['config', 'nope'], ['config', 'show', 'extra'],
     ['fetch', '--timeout', 'abc', 'http://localhost'], ['fetch', '--timeout', '0', 'http://localhost'],
     ['fetch', '--timeout', '', 'http://localhost'], ['fetch', '--max-bytes', '-1', 'http://localhost'],
     ['fetch', '--max-bytes', '1.2', 'http://localhost'], ['fetch', '--max-redirects', 'Infinity', 'http://localhost'],

@@ -28,8 +28,8 @@ LLMエージェントがWebページを取得するためのCLIであるfetchfen
 |---|---|
 | `fetchfence fetch <url>` | URLの内容を取得し、レスポンスボディを標準出力へ書き出す |
 | `fetchfence config show` | 有効な設定ファイルのパスと許可リストを表示する |
-| `fetchfence config allow <pattern>` | 許可リストにパターンを追加する |
-| `fetchfence config deny <pattern>` | 許可リストからパターンを削除する |
+| `fetchfence config add-host <pattern>` | 許可リストにパターンを追加する |
+| `fetchfence config remove-host <pattern>` | 許可リストから登録済みのパターンを完全一致で削除する |
 | `fetchfence config check <url>` | URLが許可されるかを、通信せずに判定する |
 
 ### fetch
@@ -89,6 +89,8 @@ $ fetchfence fetch https://example.com/
 - IPアドレスのホストは、IPアドレスそのものが登録されているときだけ許可する。ワイルドカードはIPアドレスに一致しない。
 - 許可判定はホスト名だけで行い、ポート番号は制限しない。許可リストのパターンにポート番号は指定できない。
 
+パターンの削除は、ホスト名の正規化後に登録済みのパターンと完全一致で照合する。ホストを指定しても、そのホストを含むワイルドカードの登録は削除しない。許可リストに拒否エントリーは設けず、登録されていないホストへの通信は拒否する。
+
 ### 判定のタイミング
 
 - 最初のURLに加え、リダイレクト先のURLも1回ごとに判定する。リダイレクトは自動追従させず、`fetch`の`redirect: "manual"`で受けて自前で追う。
@@ -97,7 +99,7 @@ $ fetchfence fetch https://example.com/
 - 許可リストが空の場合は、すべての通信を拒否する。
 
 > [!IMPORTANT]
-> エージェントが自分で許可リストを広げられると制限の意味がなくなる。エージェントには`fetch`と`config check`だけを使わせ、`config allow`は人間が実行する運用を前提とする。
+> エージェントが自分で許可リストを広げられると制限の意味がなくなる。エージェントには`fetch`と`config check`だけを使わせ、`config add-host`と`config remove-host`は人間が実行する運用を前提とする。
 
 ## 設定ファイル
 

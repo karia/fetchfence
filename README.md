@@ -22,14 +22,14 @@ from this checkout. Node.js 24 is required. The package declares a `fetchfence` 
 ## Usage
 
 ```sh
-fetchfence config allow example.com
-fetchfence config allow '*.example.com'
+fetchfence config add-host example.com
+fetchfence config add-host '*.example.com'
 fetchfence config show
 fetchfence config check https://example.com/
 fetchfence fetch https://example.com/ > page.html
 fetchfence fetch --include --header 'Accept:text/html' --timeout 10 \
   --max-bytes 100000 --max-redirects 3 https://example.com/ 2> headers.txt
-fetchfence config deny '*.example.com'
+fetchfence config remove-host '*.example.com'
 ```
 
 Each command's `--help` explains its output, exit codes, and examples.
@@ -42,8 +42,8 @@ original origin.
 ## Running under an agent
 
 Allow the agent to run only `fetchfence fetch` and `fetchfence config check`.
-Humans manage the allowlist with `fetchfence config allow` and
-`fetchfence config deny`. Do not allow the agent to run commands prefixed with
+Humans manage the allowlist with `fetchfence config add-host` and
+`fetchfence config remove-host`. Do not allow the agent to run commands prefixed with
 environment variable assignments, such as `NAME=value fetchfence fetch ...`.
 
 ## Allowlist and configuration
@@ -52,6 +52,9 @@ environment variable assignments, such as `NAME=value fetchfence fetch ...`.
 but not the base host. Register both to allow both. Only a complete first label
 may be `*`. IP literals require exact entries; wildcards never match IPs.
 Hostnames normalize to lowercase/Punycode with the trailing dot removed.
+`config remove-host` removes the registered pattern after this normalization;
+removing a host does not remove a wildcard that covers it. The allowlist has no
+deny entries: anything not listed is already blocked.
 Ports are unrestricted; DNS rebinding protection is outside the scope.
 
 Config is JSON, for example `{"allow":["example.com","*.example.com"]}`. It is
