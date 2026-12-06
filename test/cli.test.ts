@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 
-function cli(args: string[], path: string) {
+function cli(args: string[], path: string, closeStdout?: 'before-output' | 'after-first-chunk') {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolveResult, reject) => {
     const bootstrap = `
       import os from 'node:os';
@@ -18,7 +18,11 @@ function cli(args: string[], path: string) {
     ]);
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', chunk => { stdout += chunk; });
+    if (closeStdout === 'before-output') child.stdout.destroy();
+    child.stdout.on('data', chunk => {
+      stdout += chunk;
+      if (closeStdout === 'after-first-chunk') child.stdout.destroy();
+    });
     child.stderr.on('data', chunk => { stderr += chunk; });
     child.on('error', reject);
     child.on('close', code => resolveResult({ code, stdout, stderr }));
@@ -151,4 +155,44 @@ test('CLI forwards fetch options and returns transfer exit codes', async t => {
   assert.equal(result.code, 6);
   assert.equal(result.stdout, 'bo');
   assert.equal((await cli(['fetch', '--max-redirects', '0', `${url}/redirect`], path)).code, 5);
+});
+
+test('fetch exits quietly and closes the HTTP connection when its stdout reader closes', { timeout: 10000 }, async t => {
+  const path = await config(t);
+  await writeFile(path, '{"allow":["127.0.0.1"]}');
+  let sent = 0;
+  let connectionClosed!: () => void;
+  const closed = new Promise<void>(resolveClosed => { connectionClosed = resolveClosed; });
+  const instance = createServer((_req, res) => {
+    const chunk = Buffer.alloc(65536, 'a');
+    const timer = setInterval(() => {
+      res.write(chunk);
+      if (++sent === 1024) {
+        clearInterval(timer);
+        res.end();
+      }
+    }, 2);
+    res.on('close', () => { clearInterval(timer); connectionClosed(); });
+  });
+  t.after(() => { instance.closeAllConnections(); instance.close(); });
+  await new Promise<void>(resolveReady => instance.listen(0, '127.0.0.1', resolveReady));
+  const address = instance.address();
+  assert.ok(address && typeof address !== 'string');
+  const result = await cli([
+    'fetch', '--max-bytes', '100000000', `http://127.0.0.1:${address.port}`,
+  ], path, 'after-first-chunk');
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.ok(result.stdout.length > 0);
+  await closed;
+  assert.ok(sent < 1024, `download continued for ${sent} chunks`);
+});
+
+test('help and config output exit quietly when their stdout reader closes', async t => {
+  const path = await config(t);
+  for (const args of [['--help'], ['config', 'show']]) {
+    const result = await cli(args, path, 'before-output');
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stderr, '');
+  }
 });

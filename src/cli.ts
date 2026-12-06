@@ -4,13 +4,18 @@ import { isAllowed, parseUrl } from './allowlist.ts';
 import { configPath, readConfig, updateConfig } from './config.ts';
 import { errorMessage, fetchUrl } from './fetch.ts';
 
-const fetchCodes = `  0  2xx response
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
+
+const fetchCodes = `  0  2xx response or stdout pipe closed
   2  invalid arguments or configuration
   3  non-2xx response (body is still written to stdout)
   4  host not in allowlist (use fetchfence config check <url> to test)
   5  network, TLS, timeout, or redirect-limit error
   6  response exceeded --max-bytes`;
-const configCodes = `  0  success
+const configCodes = `  0  success or stdout pipe closed
   2  invalid arguments or configuration`;
 
 function help(command: Command, output: string, codes: string, examples: string): void {

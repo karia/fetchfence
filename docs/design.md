@@ -65,14 +65,16 @@ $ fetchfence fetch https://example.com/
 
 | 終了コード | 意味 |
 |---|---|
-| 0 | 2xxのレスポンスを受信した、設定操作が成功した、または`--help`でhelpを表示した |
+| 0 | 2xxのレスポンスを受信した、設定操作が成功した、または`--help`でhelpを表示した、または標準出力への書き込みがEPIPEで失敗した |
 | 2 | 引数や設定ファイルが不正、サブコマンドが未指定、またはリダイレクト先のスキームが未対応 |
 | 3 | 2xx以外のレスポンスを受信した。ボディは標準出力へ書き出す |
 | 4 | 許可リストにないホストへの通信を拒否した |
 | 5 | 名前解決・接続・TLS・タイムアウトのいずれかで失敗した、またはリダイレクト回数の上限を超えた |
 | 6 | `--max-bytes`を超えた |
 
-失敗時は、標準エラー出力に1行で理由を書く（例：`denied: host "evil.example.net" is not in allowlist`）。
+標準出力への書き込みがEPIPEで失敗した場合は、進行中のHTTP接続を閉じ、終了コード0で直ちに終了する。標準エラー出力にエラーを書き出さない。この規則はボディ、help、設定操作を含むすべての標準出力に適用する。
+
+それ以外の失敗時は、標準エラー出力に1行で理由を書く（例：`denied: host "evil.example.net" is not in allowlist`）。
 
 ## 許可リスト
 
@@ -140,7 +142,7 @@ Output:
   stderr  error message; status/headers for each response with --include
 
 Exit codes:
-  0  2xx response
+  0  2xx response or stdout pipe closed
   2  invalid arguments or configuration
   3  non-2xx response (body is still written to stdout)
   4  host not in allowlist (run `fetchfence config check <url>` to test)

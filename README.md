@@ -67,12 +67,17 @@ A missing file means an empty allowlist, which denies all requests.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | 2xx response, successful config operation, or help |
+| 0 | 2xx response, successful config operation, help, or stdout pipe closed |
 | 2 | Invalid arguments or configuration; missing subcommand |
 | 3 | Non-2xx response; body still written to stdout |
 | 4 | Host denied by allowlist |
 | 5 | Network, TLS, timeout, or redirect-limit error |
 | 6 | Decompressed body exceeded `--max-bytes`; output is partial |
+
+If the stdout reader closes the pipe (EPIPE), fetchfence stops immediately with
+code 0 and no error message, closing any in-flight HTTP connection. This applies
+to body, help, and config output, including pipelines such as
+`fetchfence fetch https://example.com/ | head -1`.
 
 Defaults: 30 seconds total, 5,000,000 decompressed bytes, 5 redirects. Failures
 produce a one-line stderr reason. `--include` also writes status and headers to
