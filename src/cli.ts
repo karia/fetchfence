@@ -45,10 +45,12 @@ help(program,
 const fetchCommand = program.command('fetch')
   .description(`Fetch a URL over HTTP/HTTPS and write the raw response body to stdout.
 The body is not converted or summarized. Content-Encoding is decompressed.
-Only hosts in the allowlist can be reached; every redirect is checked too.`)
+Only hosts in the allowlist can be reached; every redirect is checked too.
+All --header values are dropped when a redirect changes origin (scheme, host, or port);
+same-origin redirects keep them.`)
   .argument('<url>', 'absolute HTTP/HTTPS URL')
   .option('--include', 'write status line and response headers to stderr')
-  .option('--header <name:value>', 'add a request header (repeatable)', (value: string, previous: string[]) => [...previous, value], [])
+  .option('--header <name:value>', 'add a request header (repeatable; dropped on cross-origin redirects)', (value: string, previous: string[]) => [...previous, value], [])
   .option('--timeout <seconds>', 'total time limit through all redirects and body reception (positive)', number, 30)
   .option('--max-bytes <n>', 'max decompressed body bytes (nonnegative integer; output may be partial)', number, 5000000)
   .option('--max-redirects <n>', 'max redirects to follow (nonnegative integer)', number, 5)

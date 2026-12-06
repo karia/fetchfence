@@ -50,7 +50,7 @@ $ fetchfence fetch https://example.com/
 | オプション | 既定値 | 内容 |
 |---|---|---|
 | `--include` | 無効 | 受信した各レスポンスのステータス行とヘッダーを標準エラー出力へ書き出す |
-| `--header <name:value>` | なし | リクエストヘッダーを追加する。複数回指定できる |
+| `--header <name:value>` | なし | リクエストヘッダーを追加する。複数回指定できる。オリジンが変わるリダイレクトでは削除する |
 | `--timeout <秒>` | 30 | 最初の接続からリダイレクトを経てボディの受信が完了するまでの合計制限時間 |
 | `--max-bytes <バイト数>` | 5000000 | 展開後のボディの上限。超えた時点で打ち切り、標準出力には先頭から上限バイト数までを書き出す |
 | `--max-redirects <回数>` | 5 | リダイレクトを追う回数の上限 |
@@ -93,7 +93,7 @@ $ fetchfence fetch https://example.com/
 
 - 最初のURLに加え、リダイレクト先のURLも1回ごとに判定する。リダイレクトは自動追従させず、`fetch`の`redirect: "manual"`で受けて自前で追う。
 - 許可するスキームは`http`と`https`だけとする。リダイレクト先がそれ以外のスキームの場合も終了コード2で終わる。
-- オリジンが変わるリダイレクトでは、リクエストヘッダーの`Authorization`、`Cookie`、`Proxy-Authorization`、`Host`を削除する。
+- オリジン（スキーム、ホスト、ポート）が変わるリダイレクトでは、リクエストヘッダーの`Authorization`、`Cookie`、`Proxy-Authorization`、`Host`に加え、`--header`で指定したすべてのヘッダーを削除する。同一オリジン内のリダイレクトでは保持する。削除したヘッダーは、元のオリジンに戻る場合も含め、以降のリダイレクトで復元しない。
 - 許可リストが空の場合は、すべての通信を拒否する。
 
 > [!IMPORTANT]
@@ -130,6 +130,8 @@ Usage: fetchfence fetch [options] <url>
 Fetch a URL over HTTP/HTTPS and write the raw response body to stdout.
 The body is not converted or summarized. Only hosts in the allowlist
 can be reached; redirects are checked against the allowlist too.
+All --header values are dropped when a redirect changes origin (scheme, host, or port);
+same-origin redirects keep them.
 
 Output:
   stdout  raw decompressed response body (may be partial on errors or limits)
@@ -145,7 +147,7 @@ Exit codes:
 
 Options:
   --include                 write each response's status and headers to stderr
-  --header <name:value>     add a request header (repeatable)
+  --header <name:value>     add a request header (repeatable; dropped on cross-origin redirects)
   --timeout <seconds>       total time limit (default: 30)
   --max-bytes <n>           max decompressed body bytes (default: 5000000)
   --max-redirects <n>       max redirects to follow (default: 5)

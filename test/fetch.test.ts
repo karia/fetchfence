@@ -125,16 +125,58 @@ test('relative redirects and redirect limits work for each redirect status', asy
   assert.equal((await run(invalid)).code, 2);
 });
 
-test('cross-origin redirects do not forward credentials', async t => {
-  const target = await server(t, (req, res) => {
-    assert.equal(req.headers.authorization, undefined);
-    assert.equal(req.headers.cookie, undefined);
-    assert.equal(req.headers['proxy-authorization'], undefined);
-    assert.equal(req.headers['x-test'], 'retained');
-    res.end('ok');
+test('cross-origin redirects drop every supplied header and do not restore them', async t => {
+  for (const status of [301, 302, 303, 307, 308]) {
+    const seen: Record<string, string | string[] | undefined>[] = [];
+    const headers = [
+      'Authorization:secret', 'Cookie:secret', 'Proxy-Authorization:secret',
+      'X-Test:one', 'x-test:two', 'X-Api-Key:secret', 'Accept:application/secret',
+      'User-Agent:secret-agent', 'Referer:https://secret.example/', 'Origin:https://secret.example',
+    ];
+    const target = await server(t, (req, res) => {
+      seen.push(req.headers);
+      res.writeHead(status, { location: `${source}/done` });
+      res.end();
+    });
+    const source = await server(t, (req, res) => {
+      seen.push(req.headers);
+      if (req.url === '/done') res.end('ok');
+      else { res.writeHead(status, { location: target }); res.end(); }
+    });
+    const result = await run(source, { headers });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(seen.length, 3);
+    assert.equal(seen[0]['x-test'], 'one, two');
+    assert.equal(seen[0]['x-api-key'], 'secret');
+    for (const received of seen.slice(1)) {
+      for (const name of ['authorization', 'cookie', 'proxy-authorization', 'x-test', 'x-api-key', 'referer', 'origin']) {
+        assert.equal(received[name], undefined, name);
+      }
+      assert.notEqual(received.accept, 'application/secret');
+      assert.notEqual(received['user-agent'], 'secret-agent');
+    }
+  }
+});
+
+test('same-origin redirects keep every supplied header', async t => {
+  const seen: Record<string, string | string[] | undefined>[] = [];
+  const url = await server(t, (req, res) => {
+    seen.push(req.headers);
+    if (req.url === '/done') res.end('ok');
+    else { res.writeHead(302, { location: '/done' }); res.end(); }
   });
-  const source = await server(t, (_req, res) => { res.writeHead(302, { location: target }); res.end(); });
-  assert.equal((await run(source, { headers: ['Authorization:secret', 'Cookie:secret', 'Proxy-Authorization:secret', 'X-Test:retained'] })).code, 0);
+  const result = await run(url, {
+    headers: ['Authorization:secret', 'Cookie:secret', 'Proxy-Authorization:secret', 'X-Test:one', 'x-test:two', 'X-Api-Key:secret'],
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(seen.length, 2);
+  for (const received of seen) {
+    assert.equal(received.authorization, 'secret');
+    assert.equal(received.cookie, 'secret');
+    assert.equal(received['proxy-authorization'], 'secret');
+    assert.equal(received['x-test'], 'one, two');
+    assert.equal(received['x-api-key'], 'secret');
+  }
 });
 
 test('max bytes limits decompressed output, including zero and exact boundaries', async t => {

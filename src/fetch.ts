@@ -36,7 +36,7 @@ export async function fetchUrl(value: string, options: FetchOptions): Promise<nu
         !Number.isSafeInteger(maxRedirects) || maxRedirects < 0) {
       throw new Error('timeout must be positive; max-bytes and max-redirects must be nonnegative integers');
     }
-    const headers = new Headers();
+    let headers = new Headers();
     for (const header of options.headers ?? []) {
       const colon = header.indexOf(':');
       if (colon < 1) throw new Error('headers must use name:value syntax');
@@ -69,7 +69,7 @@ export async function fetchUrl(value: string, options: FetchOptions): Promise<nu
         code = 2;
         const next = parseUrl(new URL(location, url).href);
         if (next.origin !== url.origin) {
-          for (const name of ['authorization', 'cookie', 'proxy-authorization', 'host']) headers.delete(name);
+          headers = new Headers();
         }
         url = next;
         continue;
