@@ -89,3 +89,95 @@ test('connection and interrupted-body errors return 5', async t => {
   await new Promise<void>(resolve => closed.close(() => resolve()));
   assert.equal((await run(`http://127.0.0.1:${address.port}`)).code, 5);
 });
+
+test('each redirect destination is checked before contact', async t => {
+  let hits = 0;
+  const target = await server(t, (_req, res) => { hits++; res.end('target'); });
+  const source = await server(t, (_req, res) => {
+    res.writeHead(302, { location: target.replace('127.0.0.1', 'localhost') });
+    res.end('redirect body');
+  });
+  const denied = await run(source);
+  assert.equal(denied.code, 4);
+  assert.equal(denied.stdout.length, 0);
+  assert.equal(hits, 0);
+  const allowed = await run(source, { allow: ['127.0.0.1', 'localhost'] });
+  assert.equal(allowed.code, 0);
+  assert.equal(allowed.stdout.toString(), 'target');
+  assert.equal(hits, 1);
+});
+
+test('relative redirects and redirect limits work for each redirect status', async t => {
+  for (const status of [301, 302, 303, 307, 308]) {
+    let hits = 0;
+    const url = await server(t, (req, res) => {
+      hits++;
+      if (req.url === '/done') res.end('done');
+      else { res.writeHead(status, { location: '/done' }); res.end(); }
+    });
+    assert.equal((await run(url, { maxRedirects: 0 })).code, 5);
+    assert.equal(hits, 1);
+    assert.equal((await run(url, { maxRedirects: 1 })).stdout.toString(), 'done');
+  }
+  const loop = await server(t, (_req, res) => { res.writeHead(302, { location: '/' }); res.end(); });
+  assert.equal((await run(loop)).code, 5);
+  const invalid = await server(t, (_req, res) => { res.writeHead(302, { location: 'file:///tmp/a' }); res.end(); });
+  assert.equal((await run(invalid)).code, 2);
+});
+
+test('cross-origin redirects do not forward credentials', async t => {
+  const target = await server(t, (req, res) => {
+    assert.equal(req.headers.authorization, undefined);
+    assert.equal(req.headers.cookie, undefined);
+    assert.equal(req.headers['proxy-authorization'], undefined);
+    assert.equal(req.headers['x-test'], 'retained');
+    res.end('ok');
+  });
+  const source = await server(t, (_req, res) => { res.writeHead(302, { location: target }); res.end(); });
+  assert.equal((await run(source, { headers: ['Authorization:secret', 'Cookie:secret', 'Proxy-Authorization:secret', 'X-Test:retained'] })).code, 0);
+});
+
+test('max bytes limits decompressed output, including zero and exact boundaries', async t => {
+  const body = Buffer.alloc(10000, 'a');
+  const url = await server(t, (_req, res) => {
+    res.writeHead(200, { 'content-encoding': 'gzip' }); res.end(gzipSync(body));
+  });
+  for (const maxBytes of [0, 1, 9999, 10000]) {
+    const result = await run(url, { maxBytes });
+    assert.equal(result.code, maxBytes < body.length ? 6 : 0);
+    assert.equal(result.stdout.length, maxBytes);
+  }
+  const large = await server(t, (_req, res) => res.end(Buffer.alloc(5000001)));
+  const result = await run(large);
+  assert.equal(result.code, 6);
+  assert.equal(result.stdout.length, 5000000);
+});
+
+test('timeout covers stalled headers, stalled bodies, and the full redirect chain', async t => {
+  const headers = await server(t, () => {});
+  assert.equal((await run(headers, { timeout: 0.03 })).code, 5);
+  const body = await server(t, (_req, res) => { res.writeHead(200); res.write('partial'); });
+  const result = await run(body, { timeout: 0.03 });
+  assert.equal(result.code, 5);
+  assert.equal(result.stdout.toString(), 'partial');
+  const chain = await server(t, (req, res) => {
+    setTimeout(() => {
+      const step = Number(req.url?.slice(1) || 0);
+      if (step === 3) res.end('done');
+      else { res.writeHead(302, { location: `/${step + 1}` }); res.end(); }
+    }, 30);
+  });
+  assert.equal((await run(chain, { timeout: 0.07 })).code, 5);
+});
+
+test('invalid limits and headers fail before making a request', async t => {
+  let hits = 0;
+  const url = await server(t, (_req, res) => { hits++; res.end(); });
+  for (const options of [
+    { timeout: 0 }, { timeout: -1 }, { timeout: NaN }, { timeout: Infinity },
+    { maxBytes: -1 }, { maxBytes: 1.5 }, { maxRedirects: -1 }, { maxRedirects: 1.5 },
+    { headers: ['invalid'] }, { headers: [':value'] }, { headers: ['Bad Header:x'] },
+    { headers: ['X-Test:hi\nInjected:yes'] },
+  ]) assert.equal((await run(url, options)).code, 2);
+  assert.equal(hits, 0);
+});
