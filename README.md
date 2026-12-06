@@ -6,6 +6,7 @@ hostname allowlist, including redirects. It does not convert HTML or execute JS.
 
 ## Install
 
+Install from this repository; the package is not published to npm.
 With [mise](https://mise.jdx.dev/) installed, build from this checkout:
 
 ```sh
