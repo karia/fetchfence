@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'node:http';
+
+function cli(args: string[], path: string) {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolveResult, reject) => {
+    const child = spawn(process.execPath, [resolve('src/cli.ts'), ...args], {
+      env: { ...process.env, HTTPGATE_CONFIG: path },
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', code => resolveResult({ code, stdout, stderr }));
+  });
+}
+
+async function config(t: { after: (fn: () => unknown) => void }) {
+  const dir = await mkdtemp(join(tmpdir(), 'httpgate-cli-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return join(dir, 'config.json');
+}
+
+test('every command has English Output, Exit codes and Examples help sections', async t => {
+  const path = await config(t);
+  for (const command of [[], ['fetch'], ['config'], ['config', 'show'], ['config', 'allow'], ['config', 'deny'], ['config', 'check']]) {
+    const result = await cli([...command, '--help'], path);
+    assert.equal(result.code, 0, result.stderr);
+    for (const heading of ['Usage:', 'Output:', 'Exit codes:', 'Examples:']) assert.ok(result.stdout.includes(heading), `${command}: ${heading}`);
+    assert.equal(result.stderr, '');
+  }
+  for (const args of [[], ['config']]) {
+    const result = await cli(args, path);
+    assert.equal(result.code, 2);
+    assert.match(result.stdout, /Usage:/);
+  }
+});
+
+test('config allow, deny, show and offline check work end to end', async t => {
+  const path = await config(t);
+  let result = await cli(['config', 'show'], path);
+  assert.equal(result.code, 0);
+  assert.ok(result.stdout.includes(path));
+  assert.match(result.stdout, /"allow": \[\]/);
+  result = await cli(['config', 'check', 'http://127.0.0.1:1'], path);
+  assert.equal(result.code, 4);
+  assert.match(result.stderr, /denied:/);
+  assert.equal((await cli(['config', 'allow', 'EXAMPLE.COM.'], path)).code, 0);
+  assert.equal((await cli(['config', 'allow', '*.example.com'], path)).code, 0);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { allow: ['example.com', '*.example.com'] });
+  result = await cli(['config', 'check', 'https://WWW.EXAMPLE.COM./'], path);
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /allowed/);
+  assert.equal((await cli(['config', 'deny', 'EXAMPLE.com'], path)).code, 0);
+  assert.equal((await cli(['config', 'check', 'https://example.com'], path)).code, 4);
+  assert.equal((await cli(['config', 'check', 'file:///tmp/a'], path)).code, 2);
+  assert.equal((await cli(['config', 'allow', '*'], path)).code, 2);
+});
+
+test('CLI argument errors and malformed config return 2 with one diagnostic line', async t => {
+  const path = await config(t);
+  for (const args of [
+    ['unknown'], ['--unknown'], ['fetch'], ['fetch', 'http://localhost', 'extra'],
+    ['config', 'allow'], ['config', 'nope'], ['config', 'show', 'extra'],
+    ['fetch', '--timeout', 'abc', 'http://localhost'], ['fetch', '--timeout', '0', 'http://localhost'],
+    ['fetch', '--timeout', '', 'http://localhost'], ['fetch', '--max-bytes', '-1', 'http://localhost'],
+    ['fetch', '--max-bytes', '1.2', 'http://localhost'], ['fetch', '--max-redirects', 'Infinity', 'http://localhost'],
+    ['fetch', '--header', 'bad', 'http://localhost'],
+  ]) {
+    const result = await cli(args, path);
+    assert.equal(result.code, 2, args.join(' '));
+    assert.equal(result.stderr.trim().split('\n').length, 1);
+    assert.ok(result.stderr.trim());
+  }
+  await writeFile(path, '{');
+  for (const args of [['config', 'show'], ['fetch', 'https://example.com']]) {
+    const result = await cli(args, path);
+    assert.equal(result.code, 2);
+    assert.equal(result.stderr.trim().split('\n').length, 1);
+  }
+});
+
+test('CLI forwards fetch options and returns transfer exit codes', async t => {
+  const path = await config(t);
+  await writeFile(path, '{"allow":["127.0.0.1"]}');
+  const instance = createServer((req, res) => {
+    if (req.url === '/stall') return;
+    if (req.url === '/redirect') { res.writeHead(302, { location: '/' }); res.end(); return; }
+    if (req.url === '/headers') { res.end(req.headers['x-test']); return; }
+    res.writeHead(req.url === '/error' ? 404 : 200, { 'x-test': 'yes' });
+    res.end('body');
+  });
+  await new Promise<void>(resolveReady => instance.listen(0, '127.0.0.1', resolveReady));
+  t.after(() => { instance.closeAllConnections(); instance.close(); });
+  const address = instance.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}`;
+  let result = await cli(['fetch', '--include', url], path);
+  assert.equal(result.code, 0);
+  assert.equal(result.stdout, 'body');
+  assert.match(result.stderr, /HTTP\/1.1 200 OK/);
+  result = await cli(['fetch', '--header', 'X-Test:one', '--header', 'X-Test:two', `${url}/headers`], path);
+  assert.equal(result.stdout, 'one, two');
+  assert.equal((await cli(['fetch', `${url}/error`], path)).code, 3);
+  assert.equal((await cli(['fetch', url.replace('127.0.0.1', 'localhost')], path)).code, 4);
+  assert.equal((await cli(['fetch', '--timeout', '0.02', `${url}/stall`], path)).code, 5);
+  result = await cli(['fetch', '--max-bytes', '2', url], path);
+  assert.equal(result.code, 6);
+  assert.equal(result.stdout, 'bo');
+  assert.equal((await cli(['fetch', '--max-redirects', '0', `${url}/redirect`], path)).code, 5);
+});
